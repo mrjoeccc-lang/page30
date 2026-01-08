@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TMI 심층 분석기 V2.0</title>
+    <style>
+        :root {
+            --main-color: #00ff41;
+            --bg-color: #0d1117;
+            --box-bg: #161b22;
+            --alert-color: #ff3333;
+            --warn-color: #ffcc00;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--main-color);
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow-x: hidden;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            border: 1px solid var(--main-color);
+            background: var(--box-bg);
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+            position: relative;
+            margin-bottom: 20px;
+        }
+        h1, h2, h3 {
+            text-align: center;
+            margin: 0 0 20px 0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        h1 { border-bottom: 2px solid var(--main-color); padding-bottom: 15px; font-size: 1.5rem; }
+        
+        /* Buttons */
+        .btn {
+            display: block;
+            width: 100%;
+            background: transparent;
+            color: var(--main-color);
+            border: 1px solid var(--main-color);
+            padding: 15px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-size: 1rem;
+            text-align: left;
+            transition: 0.3s;
+            position: relative;
+            font-family: inherit;
+        }
+        .btn:hover {
+            background: var(--main-color);
+            color: var(--bg-color);
+            font-weight: bold;
+            padding-left: 25px;
+        }
+        .btn:hover::before { content: "> "; position: absolute; left: 10px; }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            background: #333;
+            height: 5px;
+            margin-bottom: 20px;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--main-color);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Ad Box */
+        .ad-box {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin: 15px 0;
+            border-top: 1px dashed #333;
+            border-bottom: 1px dashed #333;
+            padding: 10px 0;
+            background: #000;
+        }
+
+        /* Result Section */
+        .result-box { display: none; }
+        .chart-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+        .chart-label { width: 100px; text-align: right; padding-right: 10px; }
+        .chart-bar-bg {
+            flex-grow: 1;
+            background: #333;
+            height: 15px;
+            position: relative;
+        }
+        .chart-bar-fill {
+            height: 100%;
+            background: var(--main-color);
+            width: 0%;
+            transition: width 1.5s ease-out;
+        }
+        .score-text { width: 40px; text-align: right; font-size: 0.8rem; }
+        
+        .result-type {
+            font-size: 1.8rem;
+            text-align: center;
+            margin: 20px 0;
+            text-shadow: 0 0 10px var(--main-color);
+            font-weight: bold;
+        }
+        .analysis-text {
+            border: 1px solid #333;
+            padding: 15px;
+            margin-top: 20px;
+            line-height: 1.6;
+            font-size: 0.95rem;
+            background: rgba(0,0,0,0.5);
+        }
+
+        /* Loading Animation */
+        .loading { display: none; text-align: center; padding: 50px; }
+        .spinner { font-size: 2rem; animation: spin 1s infinite linear; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .disclaimer { font-size: 0.7rem; color: #666; margin-top: 20px; text-align: center; }
+
+        @media (max-width: 480px) {
+            h1 { font-size: 1.2rem; }
+            .btn { font-size: 0.85rem; padding: 12px; }
+            .chart-label { width: 70px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ad-box">
+        <iframe src="https://coupa.ng/clfLfQ" width="120" height="240" frameborder="0" scrolling="no" referrerpolicy="unsafe-url" browsingtopics></iframe>
+    </div>
+
+    <div class="container">
+        
+        <div id="start-screen">
+            <h1>SYSTEM: TMI DECODER V2.0</h1>
+            <p style="text-align:center;">"그녀의 말 속에 숨겨진 의도를 해킹합니다."</p>
+            <div style="margin: 30px 0; border: 1px dashed var(--main-color); padding: 10px;">
+                <p>🔹 분석 엔진: Neural-Psych V42</p>
+                <p>🔹 정확도: 정밀 4지 선다형 적용</p>
+            </div>
+            <button class="btn" onclick="startTest()" style="text-align:center;">[ 분석 시작 ]</button>
+        </div>
+
+        <div id="quiz-screen" style="display:none;">
+            <div class="progress-container"><div id="progress-bar" class="progress-bar"></div></div>
+            <h2 id="q-text" style="font-size: 1.2rem; min-height: 60px;"></h2>
+            <div id="options-area"></div>
+        </div>
+
+        <div id="loading-screen" class="loading">
+            <span class="spinner">⚙️</span>
+            <p>데이터 분석 중...</p>
+            <p style="font-size:0.8rem; color:#666;">무의식 패턴 대조 중...</p>
+        </div>
+
+        <div id="result-screen" class="result-box">
+            <h3>ANALYSIS REPORT</h3>
+            <div class="result-type" id="result-type"></div>
+            
+            <div style="margin: 20px 0;">
+                <div class="chart-row">
+                    <span class="chart-label">신뢰도</span>
+                    <div class="chart-bar-bg"><div class="chart-bar-fill" id="bar-trust"></div></div>
+                    <span class="score-text" id="score-trust">0%</span>
+                </div>
+                <div class="chart-row">
+                    <span class="chart-label">로맨스</span>
+                    <div class="chart-bar-bg"><div class="chart-bar-fill" id="bar-romance"></div></div>
+                    <span class="score-text" id="score-romance">0%</span>
+                </div>
+                <div class="chart-row">
+                    <span class="chart-label">이기심</span>
+                    <div class="chart-bar-bg"><div class="chart-bar-fill" id="bar-ego"></div></div>
+                    <span class="score-text" id="score-ego">0%</span>
+                </div>
+                <div class="chart-row">
+                    <span class="chart-label">가능성</span>
+                    <div class="chart-bar-bg"><div class="chart-bar-fill" id="bar-future"></div></div>
+                    <span class="score-text" id="score-future">0%</span>
+                </div>
+            </div>
+
+            <div class="analysis-text" id="result-desc"></div>
+
+            <button class="btn" onclick="location.reload()" style="text-align:center; margin-top:20px;">[ 시스템 재부팅 ]</button>
+        </div>
+
+        <div class="disclaimer">
+            ⚠ 본 분석 결과는 오락 목적이며 전문적인 심리 상담을 대체할 수 없습니다.<br>
+            이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+        </div>
+    </div>
+
+    <div class="ad-box">
+        <script src="https://ads-partners.coupang.com/g.js"></script>
+        <script>
+            new PartnersCoupang.G({"id":934700,"trackingCode":"AF6743075","subId":null,"template":"carousel","width":"680","height":"140"});
+        </script>
+    </div>
+
+    <script>
+        // 질문 데이터 (4지 선다, 점수 배점: 3, 2, 1, 0)
+        const qData = [
+            {
+                q: "1. 그녀가 주로 말하는 TMI의 주제는?",
+                opts: [
+                    { t: "남들에게 말 못 할 가정사나 비밀", s: 3 },
+                    { t: "오늘 먹은 점심이나 소소한 일상", s: 2 },
+                    { t: "연예인 가십거리나 뉴스", s: 1 },
+                    { t: "회사 상사 욕, 짜증 나는 일 반복", s: 0 }
+                ]
+            },
+            {
+                q: "2. 당신이 해결책을 제시했을 때 반응은?",
+                opts: [
+                    { t: "진지하게 듣고 '고마워, 해볼게'", s: 3 },
+                    { t: "긍정적이지만 주제를 돌림", s: 2 },
+                    { t: "건성으로 듣고 '아 몰라~'", s: 1 },
+                    { t: "정색하며 '그냥 공감이나 해줘'", s: 0 }
+                ]
+            },
+            {
+                q: "3. 대화 중 '우리'라는 단어 사용 빈도는?",
+                opts: [
+                    { t: "자연스럽게 미래 계획에 포함됨", s: 3 },
+                    { t: "가끔 농담 반 진담 반으로 사용", s: 2 },
+                    { t: "거의 쓰지 않음", s: 1 },
+                    { t: "철저히 '나'와 '너'로 구분됨", s: 0 }
+                ]
+            },
+            {
+                q: "4. 그녀가 TMI를 쏟아내는 시간대는?",
+                opts: [
+                    { t: "하루 일과가 끝난 늦은 밤", s: 3 },
+                    { t: "시간 날 때 틈틈이 계속", s: 2 },
+                    { t: "심심한 오후 시간대", s: 1 },
+                    { t: "자기가 필요할 때만 불규칙적으로", s: 0 }
+                ]
+            },
+            {
+                q: "5. 당신의 TMI에 대한 그녀의 태도는?",
+                opts: [
+                    { t: "사소한 것도 기억하고 나중에 물어봄", s: 3 },
+                    { t: "적당히 리액션해주고 들어줌", s: 2 },
+                    { t: "영혼 없는 'ㅋㅋㅋ' 남발", s: 1 },
+                    { t: "내 얘기 끊고 자기 얘기 시작함", s: 0 }
+                ]
+            },
+            {
+                q: "6. 카톡 답장이 늦어졌을 때 그녀의 반응은?",
+                opts: [
+                    { t: "무슨 일 있냐며 걱정해줌", s: 3 },
+                    { t: "별말 없이 자기 할 말 이어감", s: 2 },
+                    { t: "자기도 똑같이 늦게 답장함", s: 1 },
+                    { t: "왜 안 읽냐며 닥달하거나 화냄", s: 0 }
+                ]
+            },
+            {
+                q: "7. 만남 약속을 잡으려 할 때?",
+                opts: [
+                    { t: "먼저 구체적인 날짜를 제안함", s: 3 },
+                    { t: "내 제안에 스케줄을 맞춰줌", s: 2 },
+                    { t: "애매하게 '나중에 보자'고 함", s: 1 },
+                    { t: "바쁘다는 핑계로 계속 미룸", s: 0 }
+                ]
+            },
+            {
+                q: "8. 그녀가 보내는 사진의 종류는?",
+                opts: [
+                    { t: "방금 찍은 민낯이나 침대 셀카", s: 3 },
+                    { t: "맛집, 풍경 등 일상 공유", s: 2 },
+                    { t: "웃긴 짤방이나 유머", s: 1 },
+                    { t: "사고 싶은 물건 캡처 (사달라는 뉘앙스)", s: 0 }
+                ]
+            },
+            {
+                q: "9. 대화의 마무리는 보통 어떤가?",
+                opts: [
+                    { t: "아쉬워하며 '잘 자' 통화 시도", s: 3 },
+                    { t: "깔끔하게 인사하고 끝남", s: 2 },
+                    { t: "내가 보낸 톡 읽씹으로 끝남", s: 1 },
+                    { t: "자기 할 말 다 하면 사라짐", s: 0 }
+                ]
+            },
+            {
+                q: "10. 그녀와 대화 후 당신의 기분은?",
+                opts: [
+                    { t: "설레고 빨리 보고 싶음", s: 3 },
+                    { t: "즐겁지만 약간 아쉬움", s: 2 },
+                    { t: "그저 시간 때운 느낌", s: 1 },
+                    { t: "기가 빨리고 감정 소모가 심함", s: 0 }
+                ]
+            }
+        ];
+
+        let currentQ = 0;
+        let totalScore = 0;
+
+        function startTest() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('quiz-screen').style.display = 'block';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const data = qData[currentQ];
+            document.getElementById('q-text').innerText = data.q;
+            document.getElementById('progress-bar').style.width = `${((currentQ) / qData.length) * 100}%`;
+            
+            const optsArea = document.getElementById('options-area');
+            optsArea.innerHTML = '';
+
+            data.opts.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.innerText = opt.t;
+                btn.onclick = () => next(opt.s);
+                optsArea.appendChild(btn);
+            });
+        }
+
+        function next(score) {
+            totalScore += score;
+            currentQ++;
+            if (currentQ < qData.length) {
+                showQuestion();
+            } else {
+                showLoading();
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('quiz-screen').style.display = 'none';
+            document.getElementById('loading-screen').style.display = 'block';
+            setTimeout(showResult, 2000); // 2초 후 결과 표시
+        }
+
+        function showResult() {
+            document.getElementById('loading-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+
+            // 점수 기반 로직 (총점 30점 만점)
+            let type, desc, trust, romance, ego, future;
+            let color = "#00ff41"; // 기본 그린
+
+            if (totalScore >= 24) {
+                type = "TYPE: SOULMATE (운명의 상대)";
+                desc = "축하합니다. <br>그녀의 TMI는 당신에게 100% 의지하고 있다는 증거입니다. 단순한 호감을 넘어, 자신의 가장 깊은 내면을 보여주고 있습니다. <br>그녀는 당신을 '남자'이자 '안식처'로 생각합니다. 망설이지 말고 직진하세요.";
+                trust = 95; romance = 90; ego = 10; future = 98;
+                color = "#00ffff"; // 시안색
+            } else if (totalScore >= 16) {
+                type = "TYPE: CLOSE FRIEND (호감 단계)";
+                desc = "긍정적인 신호입니다.<br>아직은 편안한 친구와 이성 사이를 줄타기하고 있습니다. 당신을 신뢰하지만, 결정적인 '한 방'이 부족합니다. <br>그녀의 이야기를 들어주되, 가끔은 남성적인 매력을 어필해 긴장감을 주세요.";
+                trust = 70; romance = 50; ego = 30; future = 65;
+            } else if (totalScore >= 8) {
+                type = "TYPE: TIME KILLER (심심풀이)";
+                desc = "주의하세요.<br>그녀에게 당신은 '심심할 때 찾는 편한 사람'일 뿐입니다. <br>나쁜 의도는 없지만, 연애로 발전하기엔 텐션이 너무 낮습니다. 무조건 받아주기보다 연락 텀을 늘려 당신의 빈자리를 느끼게 하세요.";
+                trust = 40; romance = 20; ego = 60; future = 20;
+                color = "#ffcc00"; // 노랑
+            } else {
+                type = "TYPE: TRASH CAN (감정 쓰레기통)";
+                desc = "경고합니다. <br>그녀는 당신을 철저히 '감정 배설 도구'로 이용하고 있습니다. 당신의 감정은 고려하지 않고 본인의 스트레스만 풀고 있습니다. <br>이 관계는 유지할수록 당신만 상처받습니다. 탈출하세요.";
+                trust = 10; romance = 0; ego = 99; future = 0;
+                color = "#ff3333"; // 빨강
+            }
+
+            const titleElem = document.getElementById('result-type');
+            titleElem.innerText = type;
+            titleElem.style.color = color;
+            document.getElementById('result-desc').innerHTML = desc;
+
+            // 그래프 애니메이션
+            setTimeout(() => {
+                document.getElementById('bar-trust').style.width = trust + "%";
+                document.getElementById('score-trust').innerText = trust + "%";
+                
+                document.getElementById('bar-romance').style.width = romance + "%";
+                document.getElementById('score-romance').innerText = romance + "%";
+                
+                document.getElementById('bar-ego').style.width = ego + "%";
+                document.getElementById('bar-ego').style.backgroundColor = ego > 50 ? "#ff3333" : "#00ff41"; // 이기심 높으면 빨강
+                document.getElementById('score-ego').innerText = ego + "%";
+                
+                document.getElementById('bar-future').style.width = future + "%";
+                document.getElementById('score-future').innerText = future + "%";
+            }, 100);
+        }
+    </script>
+</body>
+</html>
